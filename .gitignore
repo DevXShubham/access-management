@@ -6,3 +6,5 @@ iam.exe
 database/
 
 .vscode/
+
+logs/

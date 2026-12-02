@@ -9,6 +9,10 @@ import (
 	"iam/apperrors"
 	"iam/models"
 	"iam/service"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 )
 
 type TenantHandler struct {
@@ -18,6 +22,23 @@ type TenantHandler struct {
 func NewTenantHandler(service *service.TenantService) *TenantHandler {
 	return &TenantHandler{
 		service: service,
+	}
+}
+
+var (
+	tracer    = otel.Tracer("tenant-handler")
+	meter     = otel.Meter("tenant-handler")
+	logger    = otel.GetLoggerProvider().Logger("tenant-handler")
+	tenantCnt metric.Int64Counter
+)
+
+func init() {
+	var err error
+	tenantCnt, err = meter.Int64Counter("tenants.count",
+		metric.WithDescription("The number of tenants created"),
+	)
+	if err != nil {
+		panic(err)
 	}
 }
 
@@ -35,6 +56,9 @@ func (h *TenantHandler) CreateTenant(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	ctx, span := tracer.Start(r.Context(), "create-tenant")
+	defer span.End()
+
 	var req CreateTenantRequest
 
 	decoder := json.NewDecoder(r.Body)
@@ -58,6 +82,13 @@ func (h *TenantHandler) CreateTenant(
 		Message: "tenant created",
 		Tenant:  tenant,
 	})
+
+	tenantIDAttribute := attribute.String("tenant.id", tenant.ID)
+	tenantNameAttribute := attribute.String("tenant.Name", tenant.Name)
+
+	span.SetAttributes(tenantIDAttribute, tenantNameAttribute)
+	tenantCnt.Add(ctx, 1, metric.WithAttributes(tenantIDAttribute, tenantNameAttribute))
+
 }
 
 type GetTenantResponse struct {

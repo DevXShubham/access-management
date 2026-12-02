@@ -1,13 +1,73 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
+	"net"
 	"net/http"
+	"os"
+	"os/signal"
+	"time"
 
 	"iam/handler"
 	"iam/repository/sqlite"
 	"iam/service"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatalln(err)
+	}
+}
+
+func run() error {
+	// Handle SIGINT (CTRL+C) gracefully.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	// Set up OpenTelemetry.
+	otelShutdown, err := setupOTelSDK(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Handle shutdown properly so nothing leaks.
+	defer func() {
+		err = errors.Join(err, otelShutdown(context.Background()))
+	}()
+
+	// Start HTTP server.
+	srv := &http.Server{
+		Addr:         ":8080",
+		BaseContext:  func(net.Listener) context.Context { return ctx },
+		ReadTimeout:  time.Second,
+		WriteTimeout: 10 * time.Second,
+		Handler:      newHTTPHandler(),
+	}
+	srvErr := make(chan error, 1)
+	go func() {
+		log.Println("starting http server at http://localhost:8080...")
+		srvErr <- srv.ListenAndServe()
+	}()
+
+	// Wait for interruption.
+	select {
+	case err = <-srvErr:
+		// Error when starting HTTP server.
+		return err
+	case <-ctx.Done():
+		// Wait for first CTRL+C.
+		// Stop receiving signal notifications as soon as possible.
+		stop()
+	}
+
+	// When Shutdown is called, ListenAndServe immediately returns ErrServerClosed.
+	err = srv.Shutdown(context.Background())
+	return err
+}
 
 func logMiddleWare(handlerFunc http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -17,7 +77,7 @@ func logMiddleWare(handlerFunc http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func main() {
+func newHTTPHandler() http.Handler {
 	databaseConnection := sqlite.Connect()
 
 	tenantRepo := sqlite.NewTenantRepository(databaseConnection)
@@ -39,6 +99,6 @@ func main() {
 		mux.HandleFunc(route, logMiddleWare(handlerFunctions[route]))
 	}
 
-	log.Println("starting http server at http://localhost:8080...")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	handler := otelhttp.NewHandler(mux, "/")
+	return handler
 }
