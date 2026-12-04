@@ -1,0 +1,15 @@
+services:
+  access-management:
+    build: .
+    container_name: access-management 
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+    volumes: 
+      - access-db:/app/database
+      - access-logs:/app/logs
+
+volumes:
+  access-db:
+  access-logs:

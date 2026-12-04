@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -39,9 +40,11 @@ func run() error {
 		err = errors.Join(err, otelShutdown(context.Background()))
 	}()
 
+	port := cmp.Or(os.Getenv("PORT"), "8080")
+
 	// Start HTTP server.
 	srv := &http.Server{
-		Addr:         ":8080",
+		Addr:         ":" + port,
 		BaseContext:  func(net.Listener) context.Context { return ctx },
 		ReadTimeout:  time.Second,
 		WriteTimeout: 10 * time.Second,
