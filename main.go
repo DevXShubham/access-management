@@ -14,7 +14,9 @@ import (
 	"iam/handler"
 	"iam/repository/sqlite"
 	"iam/service"
+	"iam/telemetry"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
@@ -30,7 +32,7 @@ func run() error {
 	defer stop()
 
 	// Set up OpenTelemetry.
-	otelShutdown, err := setupOTelSDK(ctx)
+	otelShutdown, err := telemetry.SetupOTelSDK(ctx)
 	if err != nil {
 		return err
 	}
@@ -101,6 +103,12 @@ func newHTTPHandler() http.Handler {
 	for route := range handlerFunctions {
 		mux.HandleFunc(route, logMiddleWare(handlerFunctions[route]))
 	}
+
+	mux.Handle("/metrics", promhttp.Handler())
+
+	mux.HandleFunc("/test-error", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "simulated server error", http.StatusInternalServerError)
+	})
 
 	handler := otelhttp.NewHandler(mux, "/")
 	return handler

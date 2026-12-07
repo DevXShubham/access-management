@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+  external_labels:
+    environment: development
+
+scrape_configs:
+  - job_name: "access-management"
+    static_configs:
+      - targets: ["access-management:8080"]
+        labels:
+          application: iam

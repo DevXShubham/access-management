@@ -1,4 +1,4 @@
-package main
+package telemetry
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	otelprom "go.opentelemetry.io/otel/exporters/prometheus"
 	"go.opentelemetry.io/otel/exporters/stdout/stdoutlog"
 	"go.opentelemetry.io/otel/exporters/stdout/stdoutmetric"
 	"go.opentelemetry.io/otel/exporters/stdout/stdouttrace"
@@ -17,7 +18,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace"
 )
 
-func setupOTelSDK(ctx context.Context) (func(context.Context) error, error) {
+func SetupOTelSDK(ctx context.Context) (func(context.Context) error, error) {
 	var shutdownFuncs []func(context.Context) error
 	var err error
 	otelFile, err := os.OpenFile("logs/otel.log", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
@@ -99,15 +100,24 @@ func newTracerProvider(writer io.Writer) (*trace.TracerProvider, error) {
 }
 
 func newMeterProvider(writer io.Writer) (*metric.MeterProvider, error) {
-	metricExporter, err := stdoutmetric.New(stdoutmetric.WithPrettyPrint(), stdoutmetric.WithWriter(writer))
+	metricExporter, err := stdoutmetric.New(
+		stdoutmetric.WithPrettyPrint(),
+		stdoutmetric.WithWriter(writer),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	promExporter, err := otelprom.New()
 	if err != nil {
 		return nil, err
 	}
 
 	meterProvider := metric.NewMeterProvider(
 		metric.WithReader(metric.NewPeriodicReader(metricExporter,
-			// Default is 1m. Set to 3s for demonstrative purposes.
+			// default 1m, set to 3s for now
 			metric.WithInterval(3*time.Second))),
+		metric.WithReader(promExporter),
 	)
 	return meterProvider, nil
 }

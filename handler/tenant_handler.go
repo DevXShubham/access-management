@@ -88,7 +88,6 @@ func (h *TenantHandler) CreateTenant(
 
 	span.SetAttributes(tenantIDAttribute, tenantNameAttribute)
 	tenantCnt.Add(ctx, 1, metric.WithAttributes(tenantIDAttribute, tenantNameAttribute))
-
 }
 
 type GetTenantResponse struct {

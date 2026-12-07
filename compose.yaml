@@ -9,7 +9,17 @@ services:
     volumes: 
       - access-db:/app/database
       - access-logs:/app/logs
+    
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
 
 volumes:
   access-db:
   access-logs:
+  prometheus-data:
