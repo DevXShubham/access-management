@@ -11,34 +11,18 @@ import (
 	"iam/service"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type TenantHandler struct {
 	service *service.TenantService
+	tracer  trace.Tracer
 }
 
 func NewTenantHandler(service *service.TenantService) *TenantHandler {
 	return &TenantHandler{
 		service: service,
-	}
-}
-
-var (
-	tracer    = otel.Tracer("tenant-handler")
-	meter     = otel.Meter("tenant-handler")
-	logger    = otel.GetLoggerProvider().Logger("tenant-handler")
-	tenantCnt metric.Int64Counter
-)
-
-func init() {
-	var err error
-	tenantCnt, err = meter.Int64Counter("tenants.count",
-		metric.WithDescription("The number of tenants created"),
-	)
-	if err != nil {
-		panic(err)
+		tracer:  otel.Tracer("tenant-handler"),
 	}
 }
 
@@ -56,7 +40,7 @@ func (h *TenantHandler) CreateTenant(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	ctx, span := tracer.Start(r.Context(), "create-tenant")
+	ctx, span := h.tracer.Start(r.Context(), "create-tenant")
 	defer span.End()
 
 	var req CreateTenantRequest
@@ -69,7 +53,7 @@ func (h *TenantHandler) CreateTenant(
 		return
 	}
 
-	tenant, err := h.service.CreateTenant(r.Context(), req.Name, req.Description)
+	tenant, err := h.service.CreateTenant(ctx, req.Name, req.Description)
 
 	if err != nil {
 		WriteError(w, err)
@@ -82,12 +66,6 @@ func (h *TenantHandler) CreateTenant(
 		Message: "tenant created",
 		Tenant:  tenant,
 	})
-
-	tenantIDAttribute := attribute.String("tenant.id", tenant.ID)
-	tenantNameAttribute := attribute.String("tenant.Name", tenant.Name)
-
-	span.SetAttributes(tenantIDAttribute, tenantNameAttribute)
-	tenantCnt.Add(ctx, 1, metric.WithAttributes(tenantIDAttribute, tenantNameAttribute))
 }
 
 type GetTenantResponse struct {
@@ -99,9 +77,12 @@ func (h *TenantHandler) GetTenantByID(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	ctx, span := h.tracer.Start(r.Context(), "get-tenant-by-id")
+	defer span.End()
+
 	id := r.PathValue("id")
 
-	tenant, err := h.service.GetTenantByID(r.Context(), id)
+	tenant, err := h.service.GetTenantByID(ctx, id)
 
 	if err != nil {
 		WriteError(w, err)
@@ -120,9 +101,12 @@ func (h *TenantHandler) GetTenantByName(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	ctx, span := h.tracer.Start(r.Context(), "get-tenant-by-name")
+	defer span.End()
+
 	name := r.PathValue("name")
 
-	tenant, err := h.service.GetTenantByName(r.Context(), name)
+	tenant, err := h.service.GetTenantByName(ctx, name)
 
 	if err != nil {
 		WriteError(w, err)
@@ -152,6 +136,9 @@ func (h *TenantHandler) UpdateTenant(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	ctx, span := h.tracer.Start(r.Context(), "update-tenant")
+	defer span.End()
+
 	var req UpdateTenantRequest
 
 	decoder := json.NewDecoder(r.Body)
@@ -168,7 +155,7 @@ func (h *TenantHandler) UpdateTenant(
 		Description: req.Description,
 	}
 
-	updatedTenant, err := h.service.UpdateTenant(r.Context(), tenantToUpdate)
+	updatedTenant, err := h.service.UpdateTenant(ctx, tenantToUpdate)
 
 	if err != nil {
 		WriteError(w, err)
@@ -192,9 +179,12 @@ func (h *TenantHandler) DeleteTenant(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	ctx, span := h.tracer.Start(r.Context(), "delete-tenant")
+	defer span.End()
+
 	id := r.PathValue("id")
 
-	err := h.service.DeleteTenant(r.Context(), id)
+	err := h.service.DeleteTenant(ctx, id)
 
 	if err != nil {
 		WriteError(w, err)
@@ -219,6 +209,9 @@ func (h *TenantHandler) GetAllTenants(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	ctx, span := h.tracer.Start(r.Context(), "get-all-tenants")
+	defer span.End()
+
 	limitStr := r.URL.Query().Get("limit")
 
 	limit := 10
@@ -256,7 +249,7 @@ func (h *TenantHandler) GetAllTenants(
 		cursor = &parsedCursor
 	}
 
-	tenants, nextCursor, err := h.service.GetAllTenants(r.Context(), limit, cursor)
+	tenants, nextCursor, err := h.service.GetAllTenants(ctx, limit, cursor)
 
 	if err != nil {
 		WriteError(w, err)

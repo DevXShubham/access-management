@@ -27,24 +27,20 @@ func main() {
 }
 
 func run() error {
-	// Handle SIGINT (CTRL+C) gracefully.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	// Set up OpenTelemetry.
 	otelShutdown, err := telemetry.SetupOTelSDK(ctx)
 	if err != nil {
 		return err
 	}
 
-	// Handle shutdown properly so nothing leaks.
 	defer func() {
 		err = errors.Join(err, otelShutdown(context.Background()))
 	}()
 
 	port := cmp.Or(os.Getenv("PORT"), "8080")
 
-	// Start HTTP server.
 	srv := &http.Server{
 		Addr:         ":" + port,
 		BaseContext:  func(net.Listener) context.Context { return ctx },
@@ -53,6 +49,7 @@ func run() error {
 		Handler:      newHTTPHandler(),
 	}
 	srvErr := make(chan error, 1)
+
 	go func() {
 		log.Println("starting http server at http://localhost:8080...")
 		srvErr <- srv.ListenAndServe()
