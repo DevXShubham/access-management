@@ -58,18 +58,14 @@ func run() error {
 		srvErr <- srv.ListenAndServe()
 	}()
 
-	// Wait for interruption.
 	select {
 	case err = <-srvErr:
-		// Error when starting HTTP server.
 		return err
 	case <-ctx.Done():
 		// Wait for first CTRL+C.
-		// Stop receiving signal notifications as soon as possible.
 		stop()
 	}
 
-	// When Shutdown is called, ListenAndServe immediately returns ErrServerClosed.
 	err = srv.Shutdown(context.Background())
 	return err
 }

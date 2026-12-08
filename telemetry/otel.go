@@ -26,7 +26,6 @@ func SetupOTelSDK(ctx context.Context) (func(context.Context) error, error) {
 		return nil, err
 	}
 
-	// shutdown functions
 	shutdown := func(ctx context.Context) error {
 		var shutdownErr error
 		for _, fn := range shutdownFuncs {
@@ -39,7 +38,6 @@ func SetupOTelSDK(ctx context.Context) (func(context.Context) error, error) {
 		return shutdownErr
 	}
 
-	// calls shutdown functions and combines errors
 	handleErr := func(inErr error) {
 		err = errors.Join(inErr, shutdown(ctx))
 	}
@@ -93,7 +91,6 @@ func newTracerProvider(writer io.Writer) (*trace.TracerProvider, error) {
 
 	tracerProvider := trace.NewTracerProvider(
 		trace.WithBatcher(traceExporter,
-			// Default is 5s. Set to 1s for demonstrative purposes.
 			trace.WithBatchTimeout(time.Second)),
 	)
 	return tracerProvider, nil
@@ -115,7 +112,6 @@ func newMeterProvider(writer io.Writer) (*metric.MeterProvider, error) {
 
 	meterProvider := metric.NewMeterProvider(
 		metric.WithReader(metric.NewPeriodicReader(metricExporter,
-			// default 1m, set to 3s for now
 			metric.WithInterval(3*time.Second))),
 		metric.WithReader(promExporter),
 	)
