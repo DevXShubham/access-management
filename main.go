@@ -72,7 +72,7 @@ func run() error {
 func newServer() http.Handler {
 	e := echo.New()
 
-	e.HTTPErrorHandler = handler.EchoErrorHandler
+	e.HTTPErrorHandler = handler.ErrorHandler
 	e.Use(middleware.RequestLogger())
 	e.Use(middleware.Recover())
 
