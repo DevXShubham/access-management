@@ -8,3 +8,5 @@ database/
 .vscode/
 
 logs/
+
+.github/

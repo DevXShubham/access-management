@@ -10,6 +10,7 @@ import (
 	"iam/models"
 	"iam/service"
 
+	"github.com/labstack/echo/v5"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -36,33 +37,22 @@ type CreateTenantResponse struct {
 	Tenant  models.Tenant `json:"tenant"`
 }
 
-func (h *TenantHandler) CreateTenant(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	ctx, span := h.tracer.Start(r.Context(), "create-tenant")
+func (h *TenantHandler) CreateTenant(c *echo.Context) error {
+	ctx, span := h.tracer.Start(c.Request().Context(), "create-tenant")
 	defer span.End()
 
 	var req CreateTenantRequest
-
-	decoder := json.NewDecoder(r.Body)
-	err := decoder.Decode(&req)
-
-	if err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
+	if err := c.Bind(req); err != nil {
+		return err
 	}
 
 	tenant, err := h.service.CreateTenant(ctx, req.Name, req.Description)
 
 	if err != nil {
-		WriteError(w, err)
-		return
+		return err
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(CreateTenantResponse{
+	return c.JSON(http.StatusCreated, CreateTenantResponse{
 		Message: "tenant created",
 		Tenant:  tenant,
 	})
@@ -73,49 +63,37 @@ type GetTenantResponse struct {
 	Tenant  models.Tenant `json:"tenant"`
 }
 
-func (h *TenantHandler) GetTenantByID(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	ctx, span := h.tracer.Start(r.Context(), "get-tenant-by-id")
+func (h *TenantHandler) GetTenantByID(c *echo.Context) error {
+	ctx, span := h.tracer.Start(c.Request().Context(), "get-tenant-by-id")
 	defer span.End()
 
-	id := r.PathValue("id")
+	id := c.Param("id")
 
 	tenant, err := h.service.GetTenantByID(ctx, id)
 
 	if err != nil {
-		WriteError(w, err)
-		return
+		return err
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(GetTenantResponse{
+	return c.JSON(http.StatusOK, GetTenantResponse{
 		Message: "tenant found",
 		Tenant:  tenant,
 	})
 }
 
-func (h *TenantHandler) GetTenantByName(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	ctx, span := h.tracer.Start(r.Context(), "get-tenant-by-name")
+func (h *TenantHandler) GetTenantByName(c *echo.Context) error {
+	ctx, span := h.tracer.Start(c.Request().Context(), "get-tenant-by-name")
 	defer span.End()
 
-	name := r.PathValue("name")
+	name := c.Param("name")
 
 	tenant, err := h.service.GetTenantByName(ctx, name)
 
 	if err != nil {
-		WriteError(w, err)
-		return
+		return err
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(GetTenantResponse{
+	return c.JSON(http.StatusOK, GetTenantResponse{
 		Message: "tenant found",
 		Tenant:  tenant,
 	})
@@ -132,21 +110,14 @@ type UpdateTenantResponse struct {
 	Tenant  models.Tenant `json:"tenant"`
 }
 
-func (h *TenantHandler) UpdateTenant(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	ctx, span := h.tracer.Start(r.Context(), "update-tenant")
+func (h *TenantHandler) UpdateTenant(c *echo.Context) error {
+	ctx, span := h.tracer.Start(c.Request().Context(), "update-tenant")
 	defer span.End()
 
 	var req UpdateTenantRequest
 
-	decoder := json.NewDecoder(r.Body)
-	err := decoder.Decode(&req)
-
-	if err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
+	if err := c.Bind(req); err != nil {
+		return err
 	}
 
 	tenantToUpdate := models.Tenant{
@@ -158,13 +129,10 @@ func (h *TenantHandler) UpdateTenant(
 	updatedTenant, err := h.service.UpdateTenant(ctx, tenantToUpdate)
 
 	if err != nil {
-		WriteError(w, err)
-		return
+		return err
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusAccepted)
-	json.NewEncoder(w).Encode(UpdateTenantResponse{
+	return c.JSON(http.StatusAccepted, UpdateTenantResponse{
 		Message: "tenant updated",
 		Tenant:  updatedTenant,
 	})
@@ -175,25 +143,19 @@ type DeleteTenantResponse struct {
 	TenantID string `json:"id"`
 }
 
-func (h *TenantHandler) DeleteTenant(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	ctx, span := h.tracer.Start(r.Context(), "delete-tenant")
+func (h *TenantHandler) DeleteTenant(c *echo.Context) error {
+	ctx, span := h.tracer.Start(c.Request().Context(), "delete-tenant")
 	defer span.End()
 
-	id := r.PathValue("id")
+	id := c.Param("id")
 
 	err := h.service.DeleteTenant(ctx, id)
 
 	if err != nil {
-		WriteError(w, err)
-		return
+		return err
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(DeleteTenantResponse{
+	return c.JSON(http.StatusOK, DeleteTenantResponse{
 		Message:  "tenant deleted",
 		TenantID: id,
 	})
@@ -205,23 +167,18 @@ type GetAllTenantsResponse struct {
 	NextCursor *string         `json:"nextCursor"`
 }
 
-func (h *TenantHandler) GetAllTenants(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	ctx, span := h.tracer.Start(r.Context(), "get-all-tenants")
+func (h *TenantHandler) GetAllTenants(c *echo.Context) error {
+	ctx, span := h.tracer.Start(c.Request().Context(), "get-all-tenants")
 	defer span.End()
 
-	limitStr := r.URL.Query().Get("limit")
-
+	limitStr := c.QueryParam("limit")
 	limit := 10
 
 	if limitStr != "" {
 		parsedLimit, err := strconv.Atoi(limitStr)
 
 		if err != nil {
-			WriteError(w, apperrors.ErrInvalidInput)
-			return
+			return apperrors.ErrInvalidInput
 		}
 
 		limit = parsedLimit
@@ -229,21 +186,19 @@ func (h *TenantHandler) GetAllTenants(
 
 	var cursor *models.TenantCursor
 
-	cursorStr := r.URL.Query().Get("cursor")
+	cursorStr := c.QueryParam("cursor")
 
 	if cursorStr != "" {
 		decoded, err := base64.StdEncoding.DecodeString(cursorStr)
 
 		if err != nil {
-			WriteError(w, apperrors.ErrInvalidInput)
-			return
+			return apperrors.ErrInvalidInput
 		}
 
 		var parsedCursor models.TenantCursor
 
 		if err := json.Unmarshal(decoded, &parsedCursor); err != nil {
-			WriteError(w, apperrors.ErrInvalidInput)
-			return
+			return apperrors.ErrInvalidInput
 		}
 
 		cursor = &parsedCursor
@@ -252,8 +207,7 @@ func (h *TenantHandler) GetAllTenants(
 	tenants, nextCursor, err := h.service.GetAllTenants(ctx, limit, cursor)
 
 	if err != nil {
-		WriteError(w, err)
-		return
+		return err
 	}
 
 	var nextCursorEncoded *string
@@ -261,17 +215,14 @@ func (h *TenantHandler) GetAllTenants(
 	if nextCursor != nil {
 		nextCursorJson, err := json.Marshal(nextCursor)
 		if err != nil {
-			WriteError(w, err)
-			return
+			return err
 		}
 
 		enc := base64.StdEncoding.EncodeToString(nextCursorJson)
 		nextCursorEncoded = &enc
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(GetAllTenantsResponse{
+	return c.JSON(http.StatusOK, GetAllTenantsResponse{
 		Message:    "tenants retrieved",
 		Tenants:    tenants,
 		NextCursor: nextCursorEncoded,
