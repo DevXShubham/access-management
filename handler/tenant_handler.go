@@ -42,7 +42,7 @@ func (h *TenantHandler) CreateTenant(c *echo.Context) error {
 	defer span.End()
 
 	var req CreateTenantRequest
-	if err := c.Bind(req); err != nil {
+	if err := c.Bind(&req); err != nil {
 		return err
 	}
 
@@ -116,7 +116,7 @@ func (h *TenantHandler) UpdateTenant(c *echo.Context) error {
 
 	var req UpdateTenantRequest
 
-	if err := c.Bind(req); err != nil {
+	if err := c.Bind(&req); err != nil {
 		return err
 	}
 
