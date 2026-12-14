@@ -16,6 +16,7 @@ import (
 	"iam/service"
 	"iam/telemetry"
 
+	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
@@ -46,12 +47,12 @@ func run() error {
 		BaseContext:  func(net.Listener) context.Context { return ctx },
 		ReadTimeout:  time.Second,
 		WriteTimeout: 10 * time.Second,
-		Handler:      newHTTPHandler(),
+		Handler:      newServer(),
 	}
 	srvErr := make(chan error, 1)
 
 	go func() {
-		log.Println("starting http server at http://localhost:8080...")
+		log.Printf("starting http server at http://localhost:%s...", port)
 		srvErr <- srv.ListenAndServe()
 	}()
 
@@ -67,42 +68,43 @@ func run() error {
 	return err
 }
 
-func logMiddleWare(handlerFunc http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("serving request %s %s", r.Method, r.URL.Path)
-		handlerFunc(w, r)
-		log.Printf("served request %s %s", r.Method, r.URL.Path)
-	}
+func Recovery() gin.HandlerFunc {
+	return gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		if err, ok := recovered.(string); ok {
+			c.JSON(http.StatusInternalServerError, handler.ErrorResponse{Error: err})
+		}
+		c.AbortWithStatus(http.StatusInternalServerError)
+	})
 }
 
-func newHTTPHandler() http.Handler {
-	databaseConnection := sqlite.Connect()
+func newServer() http.Handler {
+	r := gin.New()
 
-	tenantRepo := sqlite.NewTenantRepository(databaseConnection)
+	r.Use(gin.Logger())
+	r.Use(Recovery())
+
+	dbConnection := sqlite.Connect()
+
+	tenantRepo := sqlite.NewTenantRepository(dbConnection)
 	tenantService := service.NewTenantService(tenantRepo)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 
-	mux := http.NewServeMux()
+	r.POST("/tenants", tenantHandler.CreateTenant)
+	r.GET("/tenants", tenantHandler.GetAllTenants)
+	r.GET("/tenants/{id}", tenantHandler.GetTenantByID)
+	r.GET("/tenants/name/{name}", tenantHandler.GetTenantByName)
+	r.PATCH("/tenants", tenantHandler.UpdateTenant)
+	r.DELETE("/tenants/{id}", tenantHandler.DeleteTenant)
 
-	handlerFunctions := map[string]http.HandlerFunc{
-		"POST /tenants":            tenantHandler.CreateTenant,
-		"GET /tenants":             tenantHandler.GetAllTenants,
-		"GET /tenants/{id}":        tenantHandler.GetTenantByID,
-		"GET /tenants/name/{name}": tenantHandler.GetTenantByName,
-		"PUT /tenants":             tenantHandler.UpdateTenant,
-		"DELETE /tenants/{id}":     tenantHandler.DeleteTenant,
-	}
+	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
-	for route := range handlerFunctions {
-		mux.HandleFunc(route, logMiddleWare(handlerFunctions[route]))
-	}
-
-	mux.Handle("/metrics", promhttp.Handler())
-
-	mux.HandleFunc("/test-error", func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "simulated server error", http.StatusInternalServerError)
+	r.GET("/test-error", func(c *gin.Context) {
+		handler.WriteError(c, errors.New("simulated server error"))
 	})
 
-	handler := otelhttp.NewHandler(mux, "/")
-	return handler
+	r.GET("/test-panic", func(ctx *gin.Context) {
+		panic("testing panic recovery")
+	})
+
+	return otelhttp.NewHandler(r, "access-management-api")
 }
