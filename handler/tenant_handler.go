@@ -10,6 +10,7 @@ import (
 	"iam/models"
 	"iam/service"
 
+	"github.com/gorilla/mux"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -45,10 +46,7 @@ func (h *TenantHandler) CreateTenant(
 
 	var req CreateTenantRequest
 
-	decoder := json.NewDecoder(r.Body)
-	err := decoder.Decode(&req)
-
-	if err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -60,9 +58,7 @@ func (h *TenantHandler) CreateTenant(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(CreateTenantResponse{
+	WriteJSON(w, http.StatusCreated, CreateTenantResponse{
 		Message: "tenant created",
 		Tenant:  tenant,
 	})
@@ -80,7 +76,7 @@ func (h *TenantHandler) GetTenantByID(
 	ctx, span := h.tracer.Start(r.Context(), "get-tenant-by-id")
 	defer span.End()
 
-	id := r.PathValue("id")
+	id := mux.Vars(r)["id"]
 
 	tenant, err := h.service.GetTenantByID(ctx, id)
 
@@ -89,9 +85,7 @@ func (h *TenantHandler) GetTenantByID(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(GetTenantResponse{
+	WriteJSON(w, http.StatusOK, GetTenantResponse{
 		Message: "tenant found",
 		Tenant:  tenant,
 	})
@@ -104,7 +98,7 @@ func (h *TenantHandler) GetTenantByName(
 	ctx, span := h.tracer.Start(r.Context(), "get-tenant-by-name")
 	defer span.End()
 
-	name := r.PathValue("name")
+	name := mux.Vars(r)["name"]
 
 	tenant, err := h.service.GetTenantByName(ctx, name)
 
@@ -113,9 +107,7 @@ func (h *TenantHandler) GetTenantByName(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(GetTenantResponse{
+	WriteJSON(w, http.StatusOK, GetTenantResponse{
 		Message: "tenant found",
 		Tenant:  tenant,
 	})
@@ -141,11 +133,8 @@ func (h *TenantHandler) UpdateTenant(
 
 	var req UpdateTenantRequest
 
-	decoder := json.NewDecoder(r.Body)
-	err := decoder.Decode(&req)
-
-	if err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, err)
 		return
 	}
 
@@ -162,9 +151,7 @@ func (h *TenantHandler) UpdateTenant(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusAccepted)
-	json.NewEncoder(w).Encode(UpdateTenantResponse{
+	WriteJSON(w, http.StatusAccepted, UpdateTenantResponse{
 		Message: "tenant updated",
 		Tenant:  updatedTenant,
 	})
@@ -182,7 +169,7 @@ func (h *TenantHandler) DeleteTenant(
 	ctx, span := h.tracer.Start(r.Context(), "delete-tenant")
 	defer span.End()
 
-	id := r.PathValue("id")
+	id := mux.Vars(r)["id"]
 
 	err := h.service.DeleteTenant(ctx, id)
 
@@ -191,9 +178,7 @@ func (h *TenantHandler) DeleteTenant(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(DeleteTenantResponse{
+	WriteJSON(w, http.StatusOK, DeleteTenantResponse{
 		Message:  "tenant deleted",
 		TenantID: id,
 	})
@@ -269,9 +254,7 @@ func (h *TenantHandler) GetAllTenants(
 		nextCursorEncoded = &enc
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(GetAllTenantsResponse{
+	WriteJSON(w, http.StatusOK, GetAllTenantsResponse{
 		Message:    "tenants retrieved",
 		Tenants:    tenants,
 		NextCursor: nextCursorEncoded,

@@ -21,18 +21,18 @@ func WriteError(w http.ResponseWriter, err error) {
 	case errors.Is(err, apperrors.ErrInvalidInput):
 		status = http.StatusBadRequest
 		message = err.Error()
-
 	case errors.Is(err, apperrors.ErrTenantNotFound):
 		status = http.StatusNotFound
 		message = err.Error()
 	case errors.Is(err, apperrors.ErrTenantAlreadyExists):
 		status = http.StatusConflict
 		message = err.Error()
-	case errors.Is(err, apperrors.ErrDBExecution):
-		status = http.StatusInternalServerError
-		message = err.Error()
+	case errors.Is(err, apperrors.ErrDBExecution),
+		errors.Is(err, apperrors.ErrDBConnection),
+		errors.Is(err, apperrors.ErrParseTime):
+		log.Println("request failed", "error", err)
 	default:
-		log.Fatal("Unknown error: ", err)
+		log.Println("unhandled request error", "error", err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -40,4 +40,10 @@ func WriteError(w http.ResponseWriter, err error) {
 	json.NewEncoder(w).Encode(ErrorResponse{
 		Error: message,
 	})
+}
+
+func WriteJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(body)
 }
