@@ -65,31 +65,29 @@ func (r *TenantRepository) GetByName(ctx context.Context, name string) (models.T
 	return models.Tenant{}, fmt.Errorf("%w (name: %s)", apperrors.ErrTenantNotFound, name)
 }
 
-func (r *TenantRepository) Update(ctx context.Context, tenantToUpdate models.Tenant) (models.Tenant, error) {
+func (r *TenantRepository) Update(ctx context.Context, id string, name, description *string) (models.Tenant, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	existingTenant, exists := r.tenants[tenantToUpdate.ID]
+	existingTenant, exists := r.tenants[id]
 
 	if !exists {
-		return models.Tenant{}, fmt.Errorf("%w (id: %s)", apperrors.ErrTenantNotFound, tenantToUpdate.ID)
+		return models.Tenant{}, fmt.Errorf("%w (id: %s)", apperrors.ErrTenantNotFound, id)
 	}
 
-	// check unique name before updating
-	for _, existingTenant := range r.tenants {
-		if strings.EqualFold(existingTenant.Name, tenantToUpdate.Name) &&
-			existingTenant.ID != tenantToUpdate.ID {
-			return models.Tenant{}, fmt.Errorf(
-				"%w: tenant name '%s' already exists",
-				apperrors.ErrTenantAlreadyExists,
-				tenantToUpdate.Name,
-			)
+	if name != nil {
+		for _, otherTenant := range r.tenants {
+			if strings.EqualFold(otherTenant.Name, *name) && otherTenant.ID != id {
+				return models.Tenant{}, fmt.Errorf("%w: tenant name '%s' already exists", apperrors.ErrTenantAlreadyExists, *name)
+			}
 		}
+		existingTenant.Name = *name
+	}
+	if description != nil {
+		existingTenant.Description = *description
 	}
 
-	existingTenant.Name = tenantToUpdate.Name
-	existingTenant.Description = tenantToUpdate.Description
-	r.tenants[tenantToUpdate.ID] = existingTenant
+	r.tenants[id] = existingTenant
 
 	return existingTenant, nil
 }

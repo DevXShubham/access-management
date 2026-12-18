@@ -1,9 +1,8 @@
 services:
   access-management:
     build: .
-    container_name: access-management 
     ports:
-      - "8080:8080"
+      - "${ACCESS_MANAGEMENT_PORT:-8080}:8080"
     environment:
       PORT: "8080"
     volumes: 
@@ -28,8 +27,15 @@ services:
     volumes:
       - grafana-storage:/var/lib/grafana
 
+  k6:
+    image: grafana/k6:latest
+    profiles: ["testing"]
+    volumes:
+      - ./loadtests:/scripts:ro
+
 volumes:
   access-db:
   access-logs:
   prometheus-data:
   grafana-storage:
+  scripts:

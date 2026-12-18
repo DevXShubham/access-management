@@ -61,9 +61,16 @@ func (f *fakeTenantRepository) GetByName(
 
 func (f *fakeTenantRepository) Update(
 	ctx context.Context,
-	tenant models.Tenant,
+	id string,
+	name, description *string,
 ) (models.Tenant, error) {
-	f.updatedTenant = tenant
+	f.updatedTenant.ID = id
+	if name != nil {
+		f.updatedTenant.Name = *name
+	}
+	if description != nil {
+		f.updatedTenant.Description = *description
+	}
 	return f.updatedTenant, f.updateErr
 }
 
@@ -450,7 +457,7 @@ func TestUpdateTenant_Success(t *testing.T) {
 		Description: "ABCXYZ description",
 	}
 
-	updatedTenant, err := tenantService.UpdateTenant(context.Background(), tenantToUpdate)
+	updatedTenant, err := tenantService.UpdateTenant(context.Background(), tenantToUpdate.ID, &tenantToUpdate.Name, &tenantToUpdate.Description)
 
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -481,13 +488,9 @@ func TestUpdateTenant_EmptyIDAndName(t *testing.T) {
 	fakeRepo := &fakeTenantRepository{}
 	tenantService := service.NewTenantService(fakeRepo)
 
-	_, err := tenantService.UpdateTenant(context.Background(),
-		models.Tenant{
-			ID:          "  ",
-			Name:        "  ",
-			Description: "Tenant with empty id and name",
-		},
-	)
+	name := "  "
+	description := "Tenant with empty id and name"
+	_, err := tenantService.UpdateTenant(context.Background(), "  ", &name, &description)
 
 	if err == nil {
 		t.Fatal("expected error for empty tenant id and name")
@@ -506,13 +509,9 @@ func TestUpdateTenant_EmptyID(t *testing.T) {
 	fakeRepo := &fakeTenantRepository{}
 	tenantService := service.NewTenantService(fakeRepo)
 
-	_, err := tenantService.UpdateTenant(context.Background(),
-		models.Tenant{
-			ID:          "  ",
-			Name:        "Tenant ABCXYZ",
-			Description: "Tenant with empty id",
-		},
-	)
+	name := "Tenant ABCXYZ"
+	description := "Tenant with empty id"
+	_, err := tenantService.UpdateTenant(context.Background(), "  ", &name, &description)
 
 	if err == nil {
 		t.Fatal("expected error for empty tenant id")
@@ -531,13 +530,9 @@ func TestUpdateTenant_EmptyName(t *testing.T) {
 	fakeRepo := &fakeTenantRepository{}
 	tenantService := service.NewTenantService(fakeRepo)
 
-	_, err := tenantService.UpdateTenant(context.Background(),
-		models.Tenant{
-			ID:          "abcxyz",
-			Name:        "  ",
-			Description: "Tenant with empty name",
-		},
-	)
+	name := "  "
+	description := "Tenant with empty name"
+	_, err := tenantService.UpdateTenant(context.Background(), "abcxyz", &name, &description)
 
 	if err == nil {
 		t.Fatal("expected error for empty tenant name")
@@ -559,11 +554,9 @@ func TestUpdateTenant_NotFound(t *testing.T) {
 
 	tenantService := service.NewTenantService(fakeRepo)
 
-	_, err := tenantService.UpdateTenant(context.Background(), models.Tenant{
-		ID:          "abcxyz",
-		Name:        "Tenant ABCXYZ",
-		Description: "ABCXYZ description",
-	})
+	name := "Tenant ABCXYZ"
+	description := "ABCXYZ description"
+	_, err := tenantService.UpdateTenant(context.Background(), "abcxyz", &name, &description)
 
 	if err == nil {
 		t.Fatal("expected error for missing tenant")
@@ -583,11 +576,9 @@ func TestUpdateTenant_RepoError(t *testing.T) {
 
 	tenantService := service.NewTenantService(fakeRepo)
 
-	_, err := tenantService.UpdateTenant(context.Background(), models.Tenant{
-		ID:          "abcxyz",
-		Name:        "Tenant ABCXYZ",
-		Description: "ABCXYZ description",
-	})
+	name := "Tenant ABCXYZ"
+	description := "ABCXYZ description"
+	_, err := tenantService.UpdateTenant(context.Background(), "abcxyz", &name, &description)
 
 	if err == nil {
 		t.Fatal("expected error while updating tenant")

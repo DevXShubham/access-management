@@ -86,21 +86,23 @@ func (s *TenantService) GetTenantByName(
 
 func (s *TenantService) UpdateTenant(
 	ctx context.Context,
-	tenant models.Tenant,
+	id string,
+	name, description *string,
 ) (models.Tenant, error) {
-
-	tenant.ID = strings.TrimSpace(tenant.ID)
-	tenant.Name = strings.TrimSpace(tenant.Name)
-
-	if tenant.ID == "" {
+	id = strings.TrimSpace(id)
+	if id == "" {
 		return models.Tenant{}, fmt.Errorf("%w: tenant id cannot be empty", apperrors.ErrInvalidInput)
 	}
 
-	if tenant.Name == "" {
-		return models.Tenant{}, fmt.Errorf("%w: tenant name cannot be empty", apperrors.ErrInvalidInput)
+	if name != nil {
+		trimmedName := strings.TrimSpace(*name)
+		if trimmedName == "" {
+			return models.Tenant{}, fmt.Errorf("%w: tenant name cannot be empty", apperrors.ErrInvalidInput)
+		}
+		name = &trimmedName
 	}
 
-	updatedTenant, err := s.repo.Update(ctx, tenant)
+	updatedTenant, err := s.repo.Update(ctx, id, name, description)
 
 	if err != nil {
 		return models.Tenant{}, fmt.Errorf("updating tenant: %w", err)

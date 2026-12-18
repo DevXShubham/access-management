@@ -118,18 +118,24 @@ func (r *TenantRepository) GetByName(ctx context.Context, name string) (models.T
 	return tenant, nil
 }
 
-func (r *TenantRepository) Update(ctx context.Context, tenantToUpdate models.Tenant) (models.Tenant, error) {
-	query := `
-		UPDATE tenants
-		SET name=:name, description=:description
-		WHERE id=:id
-	`
+func (r *TenantRepository) Update(ctx context.Context, id string, name, description *string) (models.Tenant, error) {
+	var updates []string
+	var args []any
+	if name != nil {
+		updates = append(updates, "name = :name")
+		args = append(args, sql.Named("name", *name))
+	}
+	if description != nil {
+		updates = append(updates, "description = :description")
+		args = append(args, sql.Named("description", *description))
+	}
+	if len(updates) == 0 {
+		return r.GetByID(ctx, id)
+	}
 
-	result, err := r.db.ExecContext(ctx, query,
-		sql.Named("name", tenantToUpdate.Name),
-		sql.Named("description", tenantToUpdate.Description),
-		sql.Named("id", tenantToUpdate.ID),
-	)
+	query := "UPDATE tenants SET " + strings.Join(updates, ", ") + " WHERE id = :id"
+	args = append(args, sql.Named("id", id))
+	result, err := r.db.ExecContext(ctx, query, args...)
 
 	if err != nil {
 		return models.Tenant{}, fmt.Errorf("updating tenant: %w\n%w", apperrors.ErrDBExecution, err)
@@ -138,10 +144,10 @@ func (r *TenantRepository) Update(ctx context.Context, tenantToUpdate models.Ten
 	affectedRows, _ := result.RowsAffected()
 
 	if affectedRows == 0 {
-		return models.Tenant{}, fmt.Errorf("%w: (id: %s)", apperrors.ErrTenantNotFound, tenantToUpdate.ID)
+		return models.Tenant{}, fmt.Errorf("%w: (id: %s)", apperrors.ErrTenantNotFound, id)
 	}
 
-	return r.GetByID(ctx, tenantToUpdate.ID)
+	return r.GetByID(ctx, id)
 }
 
 func (r *TenantRepository) Delete(ctx context.Context, id string) error {
