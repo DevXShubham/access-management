@@ -95,5 +95,9 @@ func newServer() http.Handler {
 		return errors.New("simulated server error")
 	})
 
+	e.GET("/test-panic", func(c *echo.Context) error {
+		panic("simulated panic")
+	})
+
 	return otelhttp.NewHandler(e, "access-management-api")
 }
