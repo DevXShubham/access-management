@@ -100,9 +100,9 @@ func (h *TenantHandler) GetTenantByName(c *echo.Context) error {
 }
 
 type UpdateTenantRequest struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID          string  `json:"id"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
 }
 
 type UpdateTenantResponse struct {
@@ -120,13 +120,7 @@ func (h *TenantHandler) UpdateTenant(c *echo.Context) error {
 		return err
 	}
 
-	tenantToUpdate := models.Tenant{
-		ID:          req.ID,
-		Name:        req.Name,
-		Description: req.Description,
-	}
-
-	updatedTenant, err := h.service.UpdateTenant(ctx, tenantToUpdate)
+	updatedTenant, err := h.service.UpdateTenant(ctx, req.ID, req.Name, req.Description)
 
 	if err != nil {
 		return err

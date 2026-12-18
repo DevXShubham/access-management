@@ -95,7 +95,7 @@ export default function () {
         "name": tenant.name,
         "description": tenant.description
     });
-    const updateTenantRes = http.put(tenants_url, updatePayload, params)
+    const updateTenantRes = http.patch(tenants_url, updatePayload, params)
 
     check(updateTenantRes, {
         'update is status 202': (r) => r.status === 202,
