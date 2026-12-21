@@ -84,10 +84,10 @@ func newServer() http.Handler {
 
 	e.POST("/tenants", tenantHandler.CreateTenant)
 	e.GET("/tenants", tenantHandler.GetAllTenants)
-	e.GET("/tenants/{id}", tenantHandler.GetTenantByID)
-	e.GET("/tenants/name/{name}", tenantHandler.GetTenantByName)
+	e.GET("/tenants/:id", tenantHandler.GetTenantByID)
+	e.GET("/tenants/name/:name", tenantHandler.GetTenantByName)
 	e.PATCH("/tenants", tenantHandler.UpdateTenant)
-	e.DELETE("/tenants/{id}", tenantHandler.DeleteTenant)
+	e.DELETE("/tenants/:id", tenantHandler.DeleteTenant)
 
 	e.GET("/metrics", echo.WrapHandler(promhttp.Handler()))
 
