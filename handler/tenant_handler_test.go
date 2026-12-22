@@ -23,17 +23,21 @@ import (
 )
 
 type fakeTenantRepository struct {
-	createdTenant   models.Tenant
-	createCalls     int
-	updatedTenant   models.Tenant
-	tenant          models.Tenant
-	deletedID       string
-	gotGetByID      string
-	gotGetByName    string
-	gotGetAllLimit  int
-	gotGetAllCursor *models.TenantCursor
-	tenants         []models.Tenant
-	nextCursor      *models.TenantCursor
+	createdTenant     models.Tenant
+	createCalls       int
+	updatedTenant     models.Tenant
+	updateID          string
+	updateName        *string
+	updateDescription *string
+	updateCalls       int
+	tenant            models.Tenant
+	deletedID         string
+	gotGetByID        string
+	gotGetByName      string
+	gotGetAllLimit    int
+	gotGetAllCursor   *models.TenantCursor
+	tenants           []models.Tenant
+	nextCursor        *models.TenantCursor
 
 	createErr    error
 	getByIDErr   error
@@ -60,6 +64,10 @@ func (f *fakeTenantRepository) GetByName(ctx context.Context, name string) (mode
 }
 
 func (f *fakeTenantRepository) Update(ctx context.Context, id string, name, description *string) (models.Tenant, error) {
+	f.updateCalls++
+	f.updateID = id
+	f.updateName = name
+	f.updateDescription = description
 	f.updatedTenant.ID = id
 	if name != nil {
 		f.updatedTenant.Name = *name
@@ -91,14 +99,11 @@ func (f *fakeTenantRepository) GetAll(
 var _ repository.TenantRepository = (*fakeTenantRepository)(nil)
 
 var (
-	tTenant              = "tenant-x"
-	tDescription         = "description-x"
 	tTenantID            = "tenant-1"
 	tTenantName          = "Tenant One"
 	tTenantDescription   = "One"
-	tOldValue            = "old"
-	tTestName            = "name"
-	tTestDescription     = "desc"
+	tOriginalName        = "name"
+	tOriginalDescription = "desc"
 	tUpdatedName         = "new"
 	tUpdatedDescription  = "new desc"
 	tDatabaseUnavailable = "database unavailable"
@@ -110,7 +115,7 @@ func TestCreateTenant_Success(t *testing.T) {
 	h := handler.NewTenantHandler(svc)
 
 	e := echo.New()
-	req := httptest.NewRequest(http.MethodPost, "/tenants", strings.NewReader(fmt.Sprintf(`{"name":%q,"description":%q}`, tTenant, tDescription)))
+	req := httptest.NewRequest(http.MethodPost, "/tenants", strings.NewReader(fmt.Sprintf(`{"name":%q,"description":%q}`, tTenantName, tTenantDescription)))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 	rec := httptest.NewRecorder()
@@ -134,15 +139,15 @@ func TestCreateTenant_Success(t *testing.T) {
 	if got.Tenant.ID == "" {
 		t.Error("response tenant ID is empty")
 	}
-	if got.Tenant.Name != tTenant || got.Tenant.Description != tDescription {
-		t.Errorf("response tenant = %+v, expected name %q and description %q", got.Tenant, tTenant, tDescription)
+	if got.Tenant.Name != tTenantName || got.Tenant.Description != tTenantDescription {
+		t.Errorf("response tenant = %+v, expected name %q and description %q", got.Tenant, tTenantName, tTenantDescription)
 	}
 
 	if repo.createdTenant.ID != got.Tenant.ID {
 		t.Errorf("repository tenant ID = %q, response tenant ID = %q", repo.createdTenant.ID, got.Tenant.ID)
 	}
-	if repo.createdTenant.Name != tTenant || repo.createdTenant.Description != tDescription {
-		t.Errorf("repository tenant = %+v, expected name %q and description %q", repo.createdTenant, tTenant, tDescription)
+	if repo.createdTenant.Name != tTenantName || repo.createdTenant.Description != tTenantDescription {
+		t.Errorf("repository tenant = %+v, expected name %q and description %q", repo.createdTenant, tTenantName, tTenantDescription)
 	}
 }
 
@@ -157,7 +162,7 @@ func TestCreateTenant_ServiceError(t *testing.T) {
 	e.HTTPErrorHandler = handler.ErrorHandler
 	e.POST("/tenants", h.CreateTenant)
 
-	req := httptest.NewRequest(http.MethodPost, "/tenants", strings.NewReader(fmt.Sprintf(`{"name":%q,"description":%q}`, tTenant, tDescription)))
+	req := httptest.NewRequest(http.MethodPost, "/tenants", strings.NewReader(fmt.Sprintf(`{"name":%q,"description":%q}`, tTenantName, tTenantDescription)))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 	rec := httptest.NewRecorder()
@@ -287,7 +292,7 @@ func TestGetTenantByName_ServiceError(t *testing.T) {
 }
 
 func TestUpdateTenant_NameOnly(t *testing.T) {
-	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tOldValue, Description: tTestDescription}}
+	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tOriginalName, Description: tOriginalDescription}}
 	h := handler.NewTenantHandler(service.NewTenantService(repo))
 
 	e := echo.New()
@@ -303,19 +308,22 @@ func TestUpdateTenant_NameOnly(t *testing.T) {
 		t.Fatalf("status = %d, expected %d", rec.Code, http.StatusAccepted)
 	}
 
-	if repo.updatedTenant.Name != tUpdatedName || repo.updatedTenant.Description != tTestDescription {
+	if repo.updatedTenant.Name != tUpdatedName || repo.updatedTenant.Description != tOriginalDescription {
 		t.Errorf("updated tenant = %+v", repo.updatedTenant)
+	}
+	if repo.updateCalls != 1 || repo.updateID != tTenantID || repo.updateName == nil || *repo.updateName != tUpdatedName || repo.updateDescription != nil {
+		t.Errorf("Update arguments = (calls %d, id %q, name %v, description %v), expected one call with id %q, name %q, and nil description", repo.updateCalls, repo.updateID, repo.updateName, repo.updateDescription, tTenantID, tUpdatedName)
 	}
 }
 
 func TestUpdateTenant_DescriptionOnly(t *testing.T) {
-	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tTestName, Description: tOldValue}}
+	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tOriginalName, Description: tOriginalDescription}}
 	h := handler.NewTenantHandler(service.NewTenantService(repo))
 
 	e := echo.New()
 	e.PATCH("/tenants", h.UpdateTenant)
 
-	req := httptest.NewRequest(http.MethodPatch, "/tenants", strings.NewReader(fmt.Sprintf(`{"id":%q,"description":%q}`, tTenantID, tUpdatedName)))
+	req := httptest.NewRequest(http.MethodPatch, "/tenants", strings.NewReader(fmt.Sprintf(`{"id":%q,"description":%q}`, tTenantID, tUpdatedDescription)))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 	rec := httptest.NewRecorder()
@@ -325,13 +333,16 @@ func TestUpdateTenant_DescriptionOnly(t *testing.T) {
 		t.Fatalf("status = %d, expected %d", rec.Code, http.StatusAccepted)
 	}
 
-	if repo.updatedTenant.Description != tUpdatedName || repo.updatedTenant.Name != tTestName {
+	if repo.updatedTenant.Description != tUpdatedDescription || repo.updatedTenant.Name != tOriginalName {
 		t.Errorf("updated tenant = %+v", repo.updatedTenant)
+	}
+	if repo.updateCalls != 1 || repo.updateID != tTenantID || repo.updateName != nil || repo.updateDescription == nil || *repo.updateDescription != tUpdatedDescription {
+		t.Errorf("Update arguments = (calls %d, id %q, name %v, description %v), expected one call with id %q, nil name, and description %q", repo.updateCalls, repo.updateID, repo.updateName, repo.updateDescription, tTenantID, tUpdatedDescription)
 	}
 }
 
 func TestUpdateTenant_NameAndDescription(t *testing.T) {
-	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tOldValue, Description: tOldValue}}
+	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tOriginalName, Description: tOriginalDescription}}
 	h := handler.NewTenantHandler(service.NewTenantService(repo))
 
 	e := echo.New()
@@ -350,10 +361,13 @@ func TestUpdateTenant_NameAndDescription(t *testing.T) {
 	if repo.updatedTenant.Name != tUpdatedName || repo.updatedTenant.Description != tUpdatedDescription {
 		t.Errorf("updated tenant = %+v", repo.updatedTenant)
 	}
+	if repo.updateCalls != 1 || repo.updateID != tTenantID || repo.updateName == nil || *repo.updateName != tUpdatedName || repo.updateDescription == nil || *repo.updateDescription != tUpdatedDescription {
+		t.Errorf("Update arguments = (calls %d, id %q, name %v, description %v), expected one call with id %q, name %q, and description %q", repo.updateCalls, repo.updateID, repo.updateName, repo.updateDescription, tTenantID, tUpdatedName, tUpdatedDescription)
+	}
 }
 
 func TestUpdateTenant_NeitherField(t *testing.T) {
-	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tTestName, Description: tTestDescription}}
+	repo := &fakeTenantRepository{updatedTenant: models.Tenant{ID: tTenantID, Name: tOriginalName, Description: tOriginalDescription}}
 	h := handler.NewTenantHandler(service.NewTenantService(repo))
 
 	e := echo.New()
@@ -367,6 +381,9 @@ func TestUpdateTenant_NeitherField(t *testing.T) {
 
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, expected %d", rec.Code, http.StatusAccepted)
+	}
+	if repo.updateCalls != 1 || repo.updateID != tTenantID || repo.updateName != nil || repo.updateDescription != nil {
+		t.Errorf("Update arguments = (calls %d, id %q, name %v, description %v), expected one call with id %q and both fields nil", repo.updateCalls, repo.updateID, repo.updateName, repo.updateDescription, tTenantID)
 	}
 }
 
@@ -504,6 +521,17 @@ func TestGetAllTenants_CursorRoundTrip(t *testing.T) {
 	if got.NextCursor == nil {
 		t.Fatal("nextCursor is nil")
 	}
+	decodedNextCursor, err := base64.StdEncoding.DecodeString(*got.NextCursor)
+	if err != nil {
+		t.Fatalf("decode nextCursor: %v", err)
+	}
+	var gotNextCursor models.TenantCursor
+	if err := json.Unmarshal(decodedNextCursor, &gotNextCursor); err != nil {
+		t.Fatalf("unmarshal nextCursor: %v", err)
+	}
+	if gotNextCursor != *nextCursor {
+		t.Errorf("nextCursor = %+v, expected %+v", gotNextCursor, *nextCursor)
+	}
 }
 
 func TestGetAllTenants_MalformedLimit(t *testing.T) {
@@ -585,6 +613,9 @@ func TestTenantHandlers_ValidationAndNotFoundErrors(t *testing.T) {
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, expected %d", rec.Code, http.StatusBadRequest)
+		}
+		if repo.gotGetByID != "" {
+			t.Errorf("repository GetByID called with %q for invalid ID", repo.gotGetByID)
 		}
 	})
 
