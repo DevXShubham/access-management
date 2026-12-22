@@ -11,4 +11,8 @@ logs/
 
 .github/
 
+.copilot/
+
 AGENTS.md
+
+docs/handover/

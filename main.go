@@ -45,8 +45,9 @@ func run() error {
 	}()
 
 	port := cmp.Or(os.Getenv("PORT"), "8080")
+	databaseDSN := cmp.Or(os.Getenv("DATABASE_DSN"), defaultDatabaseDSN)
 
-	db, err := sqlite.Connect(defaultDatabaseDSN)
+	db, err := sqlite.Connect(databaseDSN)
 	if err != nil {
 		return err
 	}
@@ -104,6 +105,19 @@ func newServer(db *sql.DB) http.Handler {
 
 	e.GET("/test-panic", func(c *echo.Context) error {
 		panic("simulated panic")
+	})
+
+	e.GET("/healthz", func(c *echo.Context) error {
+		return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	e.GET("/readyz", func(c *echo.Context) error {
+		if err := db.PingContext(c.Request().Context()); err != nil {
+			return c.JSON(http.StatusServiceUnavailable,
+				map[string]string{"status": "not ready"})
+		}
+
+		return c.JSON(http.StatusOK, map[string]string{"status": "ready"})
 	})
 
 	return otelhttp.NewHandler(e, "access-management-api")
