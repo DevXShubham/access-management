@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"errors"
 	"log"
 	"net"
@@ -44,13 +45,15 @@ func run() error {
 	}()
 
 	port := cmp.Or(os.Getenv("PORT"), "8080")
+	db := sqlite.Connect(defaultDatabaseDSN)
+	defer db.Close()
 
 	srv := &http.Server{
 		Addr:         ":" + port,
 		BaseContext:  func(net.Listener) context.Context { return ctx },
 		ReadTimeout:  time.Second,
 		WriteTimeout: 10 * time.Second,
-		Handler:      newServer(),
+		Handler:      newServer(db),
 	}
 	srvErr := make(chan error, 1)
 
@@ -71,14 +74,12 @@ func run() error {
 	return err
 }
 
-func newServer() http.Handler {
+func newServer(db *sql.DB) http.Handler {
 	e := echo.New()
 
 	e.HTTPErrorHandler = handler.ErrorHandler
 	e.Use(middleware.RequestLogger())
 	e.Use(middleware.Recover())
-
-	db := sqlite.Connect(defaultDatabaseDSN)
 
 	tenantRepo := sqlite.NewTenantRepository(db)
 	tenantService := service.NewTenantService(tenantRepo)

@@ -61,6 +61,7 @@ func (r *TenantRepository) GetByID(ctx context.Context, id string) (models.Tenan
 	if err != nil {
 		return models.Tenant{}, fmt.Errorf("getting tenant by id: %w\n%w", apperrors.ErrDBExecution, err)
 	}
+	defer rows.Close()
 
 	if !rows.Next() {
 		return models.Tenant{}, fmt.Errorf("%w (id: %s)", apperrors.ErrTenantNotFound, id)
@@ -94,6 +95,7 @@ func (r *TenantRepository) GetByName(ctx context.Context, name string) (models.T
 	if err != nil {
 		return models.Tenant{}, fmt.Errorf("getting tenant by id: %w\n%w", apperrors.ErrDBExecution, err)
 	}
+	defer rows.Close()
 
 	if !rows.Next() {
 		return models.Tenant{}, fmt.Errorf("%w (name: %s)", apperrors.ErrTenantNotFound, name)
@@ -202,6 +204,7 @@ func (r *TenantRepository) GetAll(ctx context.Context, limit int, cursor *models
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetching tenants: %w\n%w", apperrors.ErrDBExecution, err)
 	}
+	defer rows.Close()
 
 	var tenants []models.Tenant
 
@@ -211,7 +214,9 @@ func (r *TenantRepository) GetAll(ctx context.Context, limit int, cursor *models
 		var description string
 		var createdAtStr string
 
-		rows.Scan(&id, &name, &description, &createdAtStr)
+		if err := rows.Scan(&id, &name, &description, &createdAtStr); err != nil {
+			return nil, nil, fmt.Errorf("scanning tenant: %w\n%w", apperrors.ErrDBExecution, err)
+		}
 
 		createdAt, err := parseTime(createdAtStr)
 
