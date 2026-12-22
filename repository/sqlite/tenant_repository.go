@@ -16,9 +16,9 @@ type TenantRepository struct {
 	db *sql.DB
 }
 
-func NewTenantRepository(databaseConnection *sql.DB) *TenantRepository {
+func NewTenantRepository(db *sql.DB) *TenantRepository {
 	return &TenantRepository{
-		db: databaseConnection,
+		db: db,
 	}
 }
 

@@ -9,8 +9,8 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func Connect() *sql.DB {
-	db, err := sql.Open("sqlite3", "database/repository.db")
+func Connect(databaseDSN string) *sql.DB {
+	db, err := sql.Open("sqlite3", databaseDSN)
 
 	if err != nil {
 		log.Fatalf("%v: %v", apperrors.ErrDBConnection, err)

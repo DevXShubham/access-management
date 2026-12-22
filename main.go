@@ -22,6 +22,8 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
+const defaultDatabaseDSN = "database/repository.db"
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatalln(err)
@@ -76,9 +78,9 @@ func newServer() http.Handler {
 	e.Use(middleware.RequestLogger())
 	e.Use(middleware.Recover())
 
-	dbConnection := sqlite.Connect()
+	db := sqlite.Connect(defaultDatabaseDSN)
 
-	tenantRepo := sqlite.NewTenantRepository(dbConnection)
+	tenantRepo := sqlite.NewTenantRepository(db)
 	tenantService := service.NewTenantService(tenantRepo)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 
