@@ -33,9 +33,22 @@ services:
     volumes:
       - ./loadtests:/scripts:ro
 
+  tests:
+    image: golang:1.27.3-bookworm
+    working_dir: /app
+    environment:
+      CGO_ENABLED: "1"
+    volumes:
+      - .:/app
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+    command: ["go", "test", "./..."]
+
 volumes:
   access-db:
   access-logs:
   prometheus-data:
   grafana-storage:
   scripts:
+  go-mod-cache:
+  go-build-cache:
