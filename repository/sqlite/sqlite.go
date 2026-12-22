@@ -4,25 +4,23 @@ import (
 	"database/sql"
 	"fmt"
 	"iam/apperrors"
-	"log"
 
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func Connect(databaseDSN string) *sql.DB {
+func Connect(databaseDSN string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite3", databaseDSN)
 
 	if err != nil {
-		log.Fatalf("%v: %v", apperrors.ErrDBConnection, err)
-		return nil
+		return nil, fmt.Errorf("%w: opening database: %w", apperrors.ErrDBConnection, err)
 	}
 
 	if err := IntializeSchema(db); err != nil {
-		log.Fatalf("%v: %v", apperrors.ErrDBConnection, err)
-		return nil
+		_ = db.Close()
+		return nil, fmt.Errorf("%w: initializing database: %w", apperrors.ErrDBConnection, err)
 	}
 
-	return db
+	return db, nil
 }
 
 func IntializeSchema(db *sql.DB) error {

@@ -45,7 +45,11 @@ func run() error {
 	}()
 
 	port := cmp.Or(os.Getenv("PORT"), "8080")
-	db := sqlite.Connect(defaultDatabaseDSN)
+
+	db, err := sqlite.Connect(defaultDatabaseDSN)
+	if err != nil {
+		return err
+	}
 	defer db.Close()
 
 	srv := &http.Server{
